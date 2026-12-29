@@ -1,4 +1,325 @@
-export default function App() {
+import { useRef, useState } from "react";
+import type { DragEvent, KeyboardEvent } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  CircleAlert,
+  FileText,
+  LibraryBig,
+  LoaderCircle,
+  Upload,
+} from "lucide-react";
+import { analyzeEpub } from "./epub";
+import type { EpubAnalysis } from "./epub";
+import "./App.css";
 
-  return <h1>EPUB Character Dictionary</h1>;
+type Book = {
+  id: number;
+  file: File;
+  status: "queued" | "reading" | "ready" | "processing" | "processed" | "error";
+  analysis?: EpubAnalysis;
+  error?: string;
+};
+
+const statusLabels: Record<Book["status"], string> = {
+  queued: "Queued",
+  reading: "Reading…",
+  ready: "Ready",
+  processing: "Processing…",
+  processed: "Processed",
+  error: "Could not read file",
+};
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}
+
+export default function App() {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const tabList = useRef<HTMLDivElement>(null);
+  const nextBookId = useRef(0);
+  const dragDepth = useRef(0);
+  const workInProgress = useRef(false);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [selectedId, setSelectedId] = useState<number>();
+  const [isDragging, setIsDragging] = useState(false);
+  const [importError, setImportError] = useState("");
+
+  const readyCount = books.filter((book) => book.status === "ready").length;
+  const processedCount = books.filter((book) => book.status === "processed").length;
+  const isImporting = books.some((book) => book.status === "queued" || book.status === "reading");
+  const isProcessing = books.some((book) => book.status === "processing");
+  const isBusy = isImporting || isProcessing;
+
+  function updateBook(id: number, update: Partial<Pick<Book, "status" | "analysis" | "error">>) {
+    setBooks((current) => current.map((book) => book.id === id ? { ...book, ...update } : book));
+  }
+
+  async function importBooks(files: File[]) {
+    if (workInProgress.current || files.length === 0) return;
+
+    const incoming = files
+      .filter((file) => /\.epub$/i.test(file.name))
+      .map((file): Book => ({ id: nextBookId.current++, file, status: "queued" }));
+
+    setImportError(incoming.length < files.length ? "Only .epub files can be added." : "");
+    if (incoming.length === 0) return;
+
+    workInProgress.current = true;
+    setBooks((current) => [...current, ...incoming]);
+    setSelectedId((current) => current ?? incoming[0].id);
+
+    for (const { id, file } of incoming) {
+      updateBook(id, { status: "reading" });
+      try {
+        if (file.size === 0) {
+          updateBook(id, { status: "error", error: "This file is empty." });
+          continue;
+        }
+        await file.slice(0, 1).arrayBuffer();
+        updateBook(id, { status: "ready" });
+      } catch {
+        updateBook(id, { status: "error", error: "The browser could not open this file." });
+      }
+    }
+    workInProgress.current = false;
+  }
+
+  async function processAll() {
+    if (workInProgress.current || readyCount === 0) return;
+    workInProgress.current = true;
+
+    for (const book of books.filter((entry) => entry.status === "ready")) {
+      updateBook(book.id, { status: "processing" });
+      try {
+        const analysis = await analyzeEpub(book.file);
+        updateBook(book.id, { status: "processed", analysis });
+      } catch (error) {
+        updateBook(book.id, {
+          status: "error",
+          error: error instanceof Error ? error.message : "This EPUB could not be processed.",
+        });
+      }
+    }
+    workInProgress.current = false;
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setIsDragging(false);
+    void importBooks(Array.from(event.dataTransfer.files));
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowDown":
+        nextIndex = (index + 1) % books.length;
+        break;
+      case "ArrowUp":
+        nextIndex = (index + books.length - 1) % books.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = books.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    setSelectedId(books[nextIndex].id);
+    tabList.current?.querySelectorAll("button")[nextIndex]?.focus();
+  }
+
+  return (
+    <main className="dictionary">
+      <header className="dictionary-header">
+        <div className="brand-icon"><BookOpen aria-hidden="true" size={24} /></div>
+        <h1>EPUB Character Dictionary</h1>
+      </header>
+
+      <section className="upload-section" aria-labelledby="upload-title">
+        <div
+          className={`upload-zone${isDragging && !isBusy ? " is-dragging" : ""}`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            if (!event.dataTransfer.types.includes("Files")) return;
+            dragDepth.current += 1;
+            setIsDragging(true);
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={() => {
+            dragDepth.current = Math.max(0, dragDepth.current - 1);
+            if (dragDepth.current === 0) setIsDragging(false);
+          }}
+          onDrop={handleDrop}
+        >
+          <div className="upload-icon" aria-hidden="true"><Upload size={24} /></div>
+          <div className="upload-copy">
+            <h2 id="upload-title">Add EPUBs</h2>
+            <p id="upload-hint">Drop one or more .epub files here. They stay in your browser.</p>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".epub,application/epub+zip"
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = "";
+              void importBooks(files);
+            }}
+          />
+          <button
+            type="button"
+            className="choose-button"
+            disabled={isBusy}
+            aria-describedby="upload-hint"
+            onClick={() => fileInput.current?.click()}
+          >
+            Choose files
+          </button>
+        </div>
+        {importError && <p role="alert" className="import-error">{importError}</p>}
+      </section>
+
+      <section className="workspace" aria-labelledby="library-title">
+        <header className="workspace-header">
+          <div className="workspace-title">
+            <h2 id="library-title">Library</h2>
+            <p aria-live="polite">
+              {isImporting && "Reading EPUBs… "}
+              {isProcessing && "Processing EPUBs… "}
+              {processedCount > 0 ? `${processedCount} processed · ${readyCount} ready` : `${readyCount} of ${books.length} EPUBs ready`}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="process-button"
+            disabled={isBusy || readyCount === 0}
+            onClick={() => void processAll()}
+          >
+            {isProcessing ? "Processing…" : "Process All"}
+            {isProcessing
+              ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
+              : <ArrowRight size={17} aria-hidden="true" />}
+          </button>
+        </header>
+
+        <div className="workspace-body">
+          <aside className="book-sidebar" aria-label="EPUB files">
+            <div className="sidebar-heading">
+              <h3>EPUB files</h3>
+              <span>{books.length}</span>
+            </div>
+            {books.length > 0 ? (
+              <div ref={tabList} role="tablist" aria-label="EPUB files" aria-orientation="vertical">
+                {books.map((book, index) => (
+                  <button
+                    key={book.id}
+                    id={`book-tab-${book.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={book.id === selectedId}
+                    aria-controls={`book-panel-${book.id}`}
+                    tabIndex={book.id === selectedId ? 0 : -1}
+                    className="book-tab"
+                    onClick={() => setSelectedId(book.id)}
+                    onKeyDown={(event) => handleTabKey(event, index)}
+                  >
+                    <FileText size={18} aria-hidden="true" />
+                    <span className="book-tab-copy">
+                      <span className="book-tab-name" title={book.file.name}>{book.file.name}</span>
+                      <span className={`book-tab-status status-${book.status}`}>{statusLabels[book.status]}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="sidebar-empty">No EPUBs added yet.</p>}
+          </aside>
+
+          {books.length === 0 && (
+            <div className="book-panel empty-panel">
+              <div className="empty-icon"><LibraryBig size={34} strokeWidth={1.5} aria-hidden="true" /></div>
+              <h3>Your library is empty</h3>
+              <p>Choose EPUB files to see their details here.</p>
+            </div>
+          )}
+
+          {books.map((book) => (
+            <div
+              key={book.id}
+              id={`book-panel-${book.id}`}
+              role="tabpanel"
+              aria-labelledby={`book-tab-${book.id}`}
+              hidden={book.id !== selectedId}
+              tabIndex={book.id === selectedId ? 0 : -1}
+              className="book-panel"
+            >
+              {book.id === selectedId && (
+                <>
+                  <div className="detail-heading">
+                    <div className="detail-icon"><BookOpen size={28} strokeWidth={1.6} aria-hidden="true" /></div>
+                    <div>
+                      <h3>{book.file.name.replace(/\.epub$/i, "") || book.file.name}</h3>
+                      <p>{book.file.name}</p>
+                    </div>
+                  </div>
+                  <dl className="book-metadata">
+                    <div><dt>Format</dt><dd>EPUB</dd></div>
+                    <div><dt>File size</dt><dd>{formatSize(book.file.size)}</dd></div>
+                    <div>
+                      <dt>Status</dt>
+                      <dd className={`detail-status status-${book.status}`}>
+                        {(book.status === "ready" || book.status === "processed") && <Check size={15} aria-hidden="true" />}
+                        {(book.status === "reading" || book.status === "processing") && <LoaderCircle className="spinner" size={15} aria-hidden="true" />}
+                        {book.status === "error" && <CircleAlert size={15} aria-hidden="true" />}
+                        {statusLabels[book.status]}
+                      </dd>
+                    </div>
+                  </dl>
+                  {book.error && <p className="analysis-error" role="alert">{book.error}</p>}
+                  {book.analysis && (
+                    <section className="book-analysis" aria-label="EPUB analysis">
+                      <dl className="book-metadata">
+                        <div>
+                          <dt>Text characters</dt>
+                          <dd>{book.analysis.textCharacterCount.toLocaleString()}</dd>
+                        </div>
+                        <div>
+                          <dt>Reading sections</dt>
+                          <dd>{book.analysis.sectionCount.toLocaleString()}</dd>
+                        </div>
+                        <div>
+                          <dt>Possible character names</dt>
+                          <dd>{book.analysis.nameCandidates.length.toLocaleString()}</dd>
+                        </div>
+                      </dl>
+                      <p>Text count excludes spaces. Name matches use Japanese honorifics such as さん and ちゃん.</p>
+                      {book.analysis.nameCandidates.length > 0 && (
+                        <details className="name-candidates">
+                          <summary>Show matched names</summary>
+                          <ul>
+                            {book.analysis.nameCandidates.map((name) => <li key={name}>{name}</li>)}
+                          </ul>
+                        </details>
+                      )}
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
 }
