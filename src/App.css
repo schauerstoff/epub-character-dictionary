@@ -19,13 +19,13 @@ body {
   color: var(--ink);
 }
 
-.dictionary {
+.app-shell {
   width: min(100% - 64px, 1080px);
   margin-inline: auto;
   padding-block: 64px;
 }
 
-.dictionary-header {
+.app-header {
   margin-bottom: 26px;
 }
 
@@ -49,7 +49,7 @@ body {
   background: #fff8fb;
 }
 
-.dictionary h1 {
+.app-shell h1 {
   font-size: clamp(2.1rem, 5vw, 3.65rem);
   font-weight: 760;
   letter-spacing: -0.062em;
@@ -149,7 +149,7 @@ body {
   cursor: not-allowed;
 }
 
-.dictionary :is(button, [role="tabpanel"]):focus-visible {
+.app-shell :is(button, [role="tabpanel"]):focus-visible {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
 }
@@ -383,33 +383,172 @@ body {
   line-height: 1.2;
 }
 
-.book-analysis p,
-.name-candidates {
+.book-analysis p {
   margin-top: 12px;
   color: var(--muted);
   font-size: 0.82rem;
 }
 
-.name-candidates summary {
+.local-ai {
+  display: grid;
+  gap: 12px;
+  margin-block: 18px;
+  padding: 13px 14px;
+  border: 1px solid #e8d8e3;
+  border-radius: 10px;
+  background: #fffafd;
+}
+
+.local-ai h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.local-ai > div:first-child p {
+  margin-top: 4px;
+}
+
+.local-ai-settings {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(130px, 0.8fr) auto;
+  align-items: end;
+  gap: 9px;
+}
+
+.local-ai-settings label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.local-ai-settings input {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.local-ai-settings input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+.local-ai-settings .process-button {
+  min-height: 36px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+.ai-error {
+  color: #84254c !important;
+}
+
+.ai-review {
+  display: grid;
+  gap: 3px;
+  margin-top: 9px;
+  padding: 9px 10px;
+  border-left: 3px solid var(--pink);
+  background: #fff8fb;
+  font-size: 0.8rem;
+}
+
+.ai-review-name {
+  border-left-color: var(--ready);
+}
+
+.ai-review-not-name {
+  border-left-color: #b26b83;
+}
+
+.ai-review > span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.book-analysis .ai-review p {
+  margin-top: 2px;
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+
+.book-analysis .ai-discarded {
+  color: #84254c;
+  font-weight: 650;
+}
+
+.furigana-matches {
+  display: grid;
+  gap: 8px;
+}
+
+.furigana-match {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.match-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.match-heading span,
+.match-passages,
+.local-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.book-analysis .match-reading {
+  margin-top: 3px;
+}
+
+.match-passages,
+.more-matches {
+  margin-top: 8px;
+}
+
+.match-passages summary {
   width: fit-content;
   color: var(--pink);
   cursor: pointer;
   font-weight: 650;
 }
 
-.name-candidates ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+.match-passages ul {
+  display: grid;
+  gap: 7px;
+  margin-top: 6px;
 }
 
-.name-candidates li {
-  overflow-wrap: anywhere;
-  padding: 3px 8px;
-  border-radius: 6px;
+.match-passages li > span {
+  margin-inline-end: 6px;
+}
+
+.match-passages q {
+  color: var(--ink);
+}
+
+.match-passages mark {
   background: var(--pink-soft);
   color: var(--ink);
+}
+
+.local-note {
+  margin-top: 14px;
+  text-align: right;
 }
 
 .spinner {
@@ -421,7 +560,7 @@ body {
 }
 
 @media (max-width: 620px) {
-  .dictionary {
+  .app-shell {
     width: calc(100% - 32px);
     padding-block: 34px;
   }
@@ -438,6 +577,10 @@ body {
 
   .choose-button {
     width: 100%;
+  }
+
+  .local-ai-settings {
+    grid-template-columns: 1fr;
   }
 
   .workspace-header {

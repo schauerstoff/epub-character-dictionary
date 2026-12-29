@@ -1,14 +1,46 @@
 import JSZip from "jszip";
 
+export type FuriganaOccurrence = {
+  surface: string;
+  reading: string;
+  rubyParts: FuriganaPart[];
+};
+
+export type FuriganaPart = {
+  surface: string;
+  reading: string;
+};
+
+export type CharacterReview = {
+  isName: boolean;
+  characterName: string;
+  familyName: string;
+  givenName: string;
+  entityType: "person" | "place" | "organization" | "title" | "object" | "other" | "unknown";
+  gender: "male" | "female" | "unknown";
+  role: string;
+  evidence: string;
+};
+
+export type FuriganaMatch = {
+  text: string;
+  furigana: string[];
+  rubyParts: FuriganaPart[];
+  count: number;
+  passages: { section: number; before: string; after: string }[];
+  ai?: CharacterReview;
+};
+
 export type EpubAnalysis = {
   sectionCount: number;
   textCharacterCount: number;
-  nameCandidates: string[];
+  foundFuriganaCount: number;
+  confirmedNameCount: number;
+  matches: FuriganaMatch[];
+  discardedCount: number;
 };
 
 const archiveRoot = new URL("https://epub.invalid/");
-const honorifics = new Set(["さん", "ちゃん", "くん", "君", "様", "さま"]);
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 
 function archivePath(href: string, relativeTo = "") {
   const url = new URL(href, new URL(relativeTo, archiveRoot));
@@ -26,7 +58,37 @@ function parseXml(source: string, description: string) {
   return doc;
 }
 
-function extractText(source: string) {
+function rubyPartElements(ruby: Element, tagName: "rb" | "rt") {
+  return Array.from(ruby.getElementsByTagNameNS("*", tagName));
+}
+
+function extractRubyParts(ruby: Element) {
+  const rbElements = rubyPartElements(ruby, "rb");
+  const rtElements = rubyPartElements(ruby, "rt");
+  const surface = rbElements.length > 0
+    ? rbElements.map((element) => element.textContent ?? "").join("")
+    : Array.from(ruby.childNodes)
+      .filter((child) => !(child instanceof Element && ["rt", "rp"].includes(child.localName.toLowerCase())))
+      .map((child) => child.textContent ?? "")
+      .join("");
+  const reading = rtElements.map((element) => element.textContent ?? "").join("");
+  const rubyParts = rbElements.length === rtElements.length && rbElements.length > 1
+    ? rbElements.map((element, index) => ({
+      surface: (element.textContent ?? "").normalize("NFC"),
+      reading: (rtElements[index].textContent ?? "").normalize("NFC").replace(/\s+/gu, ""),
+    }))
+    : [{
+      surface: surface.normalize("NFC"),
+      reading: reading.normalize("NFC").replace(/\s+/gu, ""),
+    }];
+  return {
+    surface: surface.normalize("NFC"),
+    reading: reading.normalize("NFC").replace(/\s+/gu, ""),
+    rubyParts,
+  };
+}
+
+function extractText(source: string): { text: string; furigana: FuriganaOccurrence[] } {
   const xhtml = new DOMParser().parseFromString(source, "application/xhtml+xml");
   let content: ParentNode & Node;
   const body = xhtml.getElementsByTagNameNS("*", "body")[0];
@@ -43,28 +105,82 @@ function extractText(source: string) {
     content = template.content;
   }
 
-  for (const element of content.querySelectorAll("title, script, style, template, noscript, nav, rt, rp, [hidden]")) {
+  for (const element of content.querySelectorAll("title, script, style, template, noscript, nav, [hidden]")) {
     element.remove();
   }
-  for (const element of content.querySelectorAll("br, p, div, section, article, li, td, h1, h2, h3, h4, h5, h6")) {
-    element.before(" ");
-    element.after(" ");
+
+  const furigana: FuriganaOccurrence[] = [];
+  const blockTags = new Set(["br", "p", "div", "section", "article", "li", "td", "h1", "h2", "h3", "h4", "h5", "h6"]);
+  let text = "";
+  let lastRuby: FuriganaOccurrence | undefined;
+
+  function appendPlainText(value: string) {
+    text += value;
+    if (value) lastRuby = undefined;
   }
-  return (content.textContent ?? "").normalize("NFC").replace(/\s+/gu, " ").trim();
+
+  function visit(node: Node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      appendPlainText(node.textContent?.normalize("NFC") ?? "");
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+    if (!(node instanceof Element)) {
+      for (const child of node.childNodes) visit(child);
+      return;
+    }
+    const tag = node.localName.toLowerCase();
+    if (["rt", "rp", "script", "style", "template", "noscript", "nav"].includes(tag)) return;
+
+    if (tag === "ruby") {
+      const { surface, reading, rubyParts } = extractRubyParts(node);
+      text += surface;
+      if (surface && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(reading)) {
+        if (lastRuby) {
+          lastRuby.surface += surface;
+          lastRuby.reading += reading;
+          lastRuby.rubyParts.push(...rubyParts);
+        } else {
+          lastRuby = { surface, reading, rubyParts: [...rubyParts] };
+          furigana.push(lastRuby);
+        }
+      } else {
+        lastRuby = undefined;
+      }
+      return;
+    }
+
+    if (blockTags.has(tag)) appendPlainText(" ");
+    for (const child of node.childNodes) visit(child);
+    if (blockTags.has(tag)) appendPlainText(" ");
+  }
+
+  visit(content);
+  return { text: text.replace(/\s+/gu, " ").trim(), furigana };
 }
 
-function collectNameCandidates(text: string, names: Set<string>) {
-  for (const sentence of text.split(/[。！？!?]/u)) {
-    if (!/さん|ちゃん|くん|君|様|さま/u.test(sentence)) continue;
+function addPassages(match: FuriganaMatch, sections: string[]) {
+  const passages: FuriganaMatch["passages"] = [];
+  let count = 0;
 
-    let previous = "";
-    for (const { segment, isWordLike } of segmenter.segment(sentence)) {
-      if (honorifics.has(segment) && /^[\p{Script=Han}\p{Script=Katakana}々ー]{2,}$/u.test(previous)) {
-        names.add(previous);
+  for (let section = 0; section < sections.length; section += 1) {
+    const text = sections[section];
+    let offset = text.indexOf(match.text);
+    while (offset !== -1) {
+      count += 1;
+      if (passages.length < 5) {
+        passages.push({
+          section: section + 1,
+          before: text.slice(Math.max(0, offset - 100), offset),
+          after: text.slice(offset + match.text.length, offset + match.text.length + 100),
+        });
       }
-      previous = isWordLike ? segment : "";
+      offset = text.indexOf(match.text, offset + Math.max(match.text.length, 1));
     }
   }
+
+  match.count = count;
+  match.passages = passages;
 }
 
 export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
@@ -89,7 +205,8 @@ export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
     Array.from(manifest.children, (item) => [item.getAttribute("id"), item]),
   );
   const packagePath = new URL(packageHref, archiveRoot).pathname;
-  const names = new Set<string>();
+  const matches = new Map<string, FuriganaMatch>();
+  const sections: string[] = [];
   let sectionCount = 0;
   let textCharacterCount = 0;
 
@@ -108,14 +225,43 @@ export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
     const section = zip.file(archivePath(href, packagePath));
     if (!section) throw new Error("A reading section is missing from the archive.");
 
-    const text = extractText(await section.async("string"));
+    const extracted = extractText(await section.async("string"));
+    const text = extracted.text;
     sectionCount += 1;
     for (const character of text) {
       if (character !== " ") textCharacterCount += 1;
     }
-    collectNameCandidates(text, names);
+    sections.push(text);
+    for (const { surface, reading, rubyParts } of extracted.furigana) {
+      const text = surface.normalize("NFC");
+      const match = matches.get(text);
+      if (match) {
+        if (!match.furigana.includes(reading)) match.furigana.push(reading);
+        for (const part of rubyParts) {
+          if (!match.rubyParts.some((existing) => existing.surface === part.surface && existing.reading === part.reading)) {
+            match.rubyParts.push(part);
+          }
+        }
+      } else {
+        matches.set(text, {
+          text,
+          furigana: [reading],
+          rubyParts: [...rubyParts],
+          count: 0,
+          passages: [],
+        });
+      }
+    }
   }
 
   if (sectionCount === 0) throw new Error("No HTML reading sections were found in this EPUB.");
-  return { sectionCount, textCharacterCount, nameCandidates: [...names] };
+  for (const match of matches.values()) addPassages(match, sections);
+  return {
+    sectionCount,
+    textCharacterCount,
+    foundFuriganaCount: matches.size,
+    confirmedNameCount: 0,
+    discardedCount: 0,
+    matches: [...matches.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, "ja")),
+  };
 }

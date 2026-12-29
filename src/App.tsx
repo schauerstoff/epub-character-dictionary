@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   Upload,
 } from "lucide-react";
+import FuriganaResults from "./FuriganaResults";
 import { analyzeEpub } from "./epub";
 import type { EpubAnalysis } from "./epub";
 import "./App.css";
@@ -92,19 +93,22 @@ export default function App() {
     if (workInProgress.current || readyCount === 0) return;
     workInProgress.current = true;
 
-    for (const book of books.filter((entry) => entry.status === "ready")) {
-      updateBook(book.id, { status: "processing" });
-      try {
-        const analysis = await analyzeEpub(book.file);
-        updateBook(book.id, { status: "processed", analysis });
-      } catch (error) {
-        updateBook(book.id, {
-          status: "error",
-          error: error instanceof Error ? error.message : "This EPUB could not be processed.",
-        });
+    try {
+      for (const book of books.filter((entry) => entry.status === "ready")) {
+        updateBook(book.id, { status: "processing" });
+        try {
+          const analysis = await analyzeEpub(book.file);
+          updateBook(book.id, { status: "processed", analysis });
+        } catch (error) {
+          updateBook(book.id, {
+            status: "error",
+            error: error instanceof Error ? error.message : "This EPUB could not be processed.",
+          });
+        }
       }
+    } finally {
+      workInProgress.current = false;
     }
-    workInProgress.current = false;
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
@@ -139,8 +143,8 @@ export default function App() {
   }
 
   return (
-    <main className="dictionary">
-      <header className="dictionary-header">
+    <main className="app-shell">
+      <header className="app-header">
         <div className="brand-icon"><BookOpen aria-hidden="true" size={24} /></div>
         <h1>EPUB Character Dictionary</h1>
       </header>
@@ -288,31 +292,11 @@ export default function App() {
                   </dl>
                   {book.error && <p className="analysis-error" role="alert">{book.error}</p>}
                   {book.analysis && (
-                    <section className="book-analysis" aria-label="EPUB analysis">
-                      <dl className="book-metadata">
-                        <div>
-                          <dt>Text characters</dt>
-                          <dd>{book.analysis.textCharacterCount.toLocaleString()}</dd>
-                        </div>
-                        <div>
-                          <dt>Reading sections</dt>
-                          <dd>{book.analysis.sectionCount.toLocaleString()}</dd>
-                        </div>
-                        <div>
-                          <dt>Possible character names</dt>
-                          <dd>{book.analysis.nameCandidates.length.toLocaleString()}</dd>
-                        </div>
-                      </dl>
-                      <p>Text count excludes spaces. Name matches use Japanese honorifics such as さん and ちゃん.</p>
-                      {book.analysis.nameCandidates.length > 0 && (
-                        <details className="name-candidates">
-                          <summary>Show matched names</summary>
-                          <ul>
-                            {book.analysis.nameCandidates.map((name) => <li key={name}>{name}</li>)}
-                          </ul>
-                        </details>
-                      )}
-                    </section>
+                    <FuriganaResults
+                      analysis={book.analysis}
+                      bookTitle={book.file.name}
+                      onAnalysisChange={(analysis) => updateBook(book.id, { analysis })}
+                    />
                   )}
                 </>
               )}
@@ -320,6 +304,7 @@ export default function App() {
           ))}
         </div>
       </section>
+      <footer className="local-note">EPUB files are processed locally in your browser.</footer>
     </main>
   );
 }

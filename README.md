@@ -1,25 +1,42 @@
 # EPUB Character Dictionary Generator
 
-A browser-based tool for extracting character names and place names from Japanese EPUB files and generating custom Yomitan-compatible dictionaries.
+A browser-based tool for extracting Ruby/Furigana entries from Japanese EPUB files and inspecting their occurrences in context.
 
 ## Features
 
-- [ ] Multiple EPUB file imports
-- [ ] Full name extraction for given characters (surname, given name, place names)
-- [ ] Context used for additional information
+- [x] Multiple EPUB file imports
+- [x] Direct Ruby/Furigana extraction from EPUB XHTML
+- [x] Adjacent ruby fragments combined into one spelling and reading
+- [x] Optional (but recommended) local AI refinement
 - [ ] Yomitan-compatible dictionary export
 
-## Data Sources
+## How it works
 
-### JMnedict
+**Process All** reads the EPUB files in the browser. It extracts `<ruby>` base text and all `<rb>`/`<rt>` pairs, keeps the original Ruby parts, combines directly adjacent ruby fragments, and groups identical spellings. For every spelling it shows the observed Furigana, total occurrence count, and the first five context passages.
 
-This project uses [JMnedict](https://www.edrdg.org/enamdict/enamdict_doc.html), a Japanese multilingual named entity dictionary maintained by the [Electronic Dictionary Research and Development Group (EDRDG)](https://www.edrdg.org/).
+There is no external dictionary or application server. The EPUB and extracted text stay on the user's device; the optional AI step only contacts the local Ollama URL you configure.
 
-JMnedict provides Japanese proper names, including personal names, surnames and geographical names.
+## Optional local AI review
 
-The dictionary data is licensed separately under the [Creative Commons Attribution-ShareAlike 4.0 International License](https://creativecommons.org/licenses/by-sa/4.0/), in accordance with the [EDRDG Dictionary License](https://www.edrdg.org/edrdg/licence.html).
+After processing an EPUB, enter the local Ollama URL and model in the **Optional local AI review** panel, then click **Analyze with local AI**. The default values are `http://localhost:11434` and `qwen3.5:9b`; both can be changed in the UI. The app first sends entries in large, compact batches to Ollama's local `/api/chat` endpoint (see the [Ollama chat API](https://docs.ollama.com/api/chat)) and asks only for an `isName` boolean. It then sends the survivors in smaller batches with all five passages and asks for entity type, gender, non-spoiler role, and evidence. Entries classified as not being character names are removed from the result list.
+
+The editable system prompt is [src/prompts/character-analysis.ts](src/prompts/character-analysis.ts). Adjust it when you want different fields or stricter evidence rules.
+
+## Development
+
+```sh
+npm install
+npm run dev
+```
+
+Create a production build with:
+
+```sh
+npm run build
+```
+
+The output is written to `dist/` and can be deployed as a static site.
 
 ## License
 
 The source code of this project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
-Third-party dictionary data remains subject to its respective license.
