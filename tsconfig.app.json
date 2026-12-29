@@ -27,7 +27,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": [
         "./src/*"
@@ -35,6 +34,7 @@
     }
   },
   "include": [
-    "src"
-, "test_dict_bauen"  ]
+    "src",
+    "test_dict_bauen"
+  ]
 }
