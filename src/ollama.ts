@@ -1,4 +1,4 @@
-import type { CharacterReview, FuriganaMatch } from "./epub";
+import type { CharacterReview, EpubAnalysis, FuriganaMatch } from "./epub";
 import {
   characterDetailSystemPrompt,
   characterTriageSystemPrompt,
@@ -8,10 +8,16 @@ type OllamaResponse = {
   message?: { content?: unknown };
 };
 
-type ReviewOptions = {
+export type ReviewOptions = {
   bookTitle: string;
   endpoint: string;
   model: string;
+};
+
+export type ReviewProgress = {
+  stage: "triage" | "details";
+  current: number;
+  total: number;
 };
 
 const entityTypes = ["person", "place", "organization", "title", "object", "other", "unknown"] as const;
@@ -275,4 +281,96 @@ export async function triageWithOllama(matches: FuriganaMatch[], options: Review
 export async function reviewWithOllama(matches: FuriganaMatch[], options: ReviewOptions): Promise<CharacterReview[]> {
   if (matches.length === 0) return [];
   return runWithFallback(matches, options, "details", characterDetailSystemPrompt, buildDetailPrompt, parseDetailReview);
+}
+
+export async function reviewAnalysisWithOllama(
+  analysis: EpubAnalysis,
+  options: ReviewOptions,
+  callbacks: {
+    onAnalysisChange?: (analysis: EpubAnalysis) => void;
+    onProgress?: (progress: ReviewProgress) => void;
+  } = {},
+): Promise<EpubAnalysis> {
+  const { onAnalysisChange, onProgress } = callbacks;
+  const matches = analysis.matches;
+  let nextMatches = matches;
+  let discardedCount = analysis.discardedCount ?? 0;
+  let confirmedNameCount = 0;
+
+  onAnalysisChange?.({ ...analysis, matches: nextMatches, confirmedNameCount, discardedCount });
+  if (matches.length === 0) return { ...analysis, confirmedNameCount, discardedCount };
+
+  const totalTriageBatches = Math.ceil(matches.length / 64);
+  console.info("[local-ai] Starting character review", {
+    entries: matches.length,
+    triageBatchSize: 64,
+    detailBatchSize: 4,
+  });
+  console.info("[local-ai] Stage 1: name triage started", { batches: totalTriageBatches });
+
+  for (let batchIndex = 0; batchIndex < totalTriageBatches; batchIndex += 1) {
+    onProgress?.({ stage: "triage", current: batchIndex + 1, total: totalTriageBatches });
+    const batch = matches.slice(batchIndex * 64, (batchIndex + 1) * 64);
+    console.info("[local-ai] Starting triage batch", {
+      batch: `${batchIndex + 1}/${totalTriageBatches}`,
+      entries: batch.map((match) => match.text),
+    });
+    const reviews = await triageWithOllama(batch, options);
+    const rejected = new Set(batch.filter((_, index) => !reviews[index].isName).map((match) => match.text));
+    discardedCount += rejected.size;
+    nextMatches = nextMatches.filter((match) => !rejected.has(match.text));
+    onAnalysisChange?.({ ...analysis, matches: nextMatches, confirmedNameCount, discardedCount });
+    console.info("[local-ai] Triage batch complete", {
+      batch: `${batchIndex + 1}/${totalTriageBatches}`,
+      received: reviews.length,
+      discardedInBatch: rejected.size,
+      confirmedNames: confirmedNameCount,
+      entriesRemaining: nextMatches.length,
+    });
+  }
+
+  const detailCandidates = nextMatches;
+  const detailBatchSize = 4;
+  const totalDetailBatches = Math.ceil(detailCandidates.length / detailBatchSize);
+  console.info("[local-ai] Stage 1 complete", {
+    entriesForDetailStage: detailCandidates.length,
+    discarded: discardedCount,
+  });
+
+  for (let batchIndex = 0; batchIndex < totalDetailBatches; batchIndex += 1) {
+    onProgress?.({ stage: "details", current: batchIndex + 1, total: totalDetailBatches });
+    const batch = detailCandidates.slice(batchIndex * detailBatchSize, (batchIndex + 1) * detailBatchSize);
+    console.info("[local-ai] Starting detail batch", {
+      batch: `${batchIndex + 1}/${totalDetailBatches}`,
+      entries: batch.map((match) => match.text),
+    });
+    const reviews = await reviewWithOllama(batch, options);
+    const reviewByText = new Map(batch.map((match, index) => [match.text, reviews[index]]));
+    const rejected = new Set(batch.filter((_, index) => !reviews[index].isName).map((match) => match.text));
+    discardedCount += rejected.size;
+    confirmedNameCount += reviews.filter((review) => review.isName).length;
+    nextMatches = nextMatches.flatMap((match) => {
+      if (rejected.has(match.text)) return [];
+      const review = reviewByText.get(match.text);
+      return review ? [{ ...match, ai: review }] : [match];
+    });
+    onAnalysisChange?.({ ...analysis, matches: nextMatches, confirmedNameCount, discardedCount });
+    console.info("[local-ai] Detail batch complete", {
+      batch: `${batchIndex + 1}/${totalDetailBatches}`,
+      received: reviews.length,
+      discardedInBatch: rejected.size,
+      confirmedNames: confirmedNameCount,
+      entriesRemaining: nextMatches.length,
+    });
+  }
+
+  const result = { ...analysis, matches: nextMatches, confirmedNameCount, discardedCount };
+  onAnalysisChange?.(result);
+  console.info("[local-ai] Character review ended", {
+    completed: true,
+    confirmedNames: confirmedNameCount,
+    entriesRemaining: nextMatches.length,
+    discarded: discardedCount,
+  });
+  return result;
 }

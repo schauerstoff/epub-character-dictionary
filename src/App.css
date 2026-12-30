@@ -526,23 +526,28 @@ body {
   font-size: 0.82rem;
 }
 
-.local-ai {
+.ai-settings-panel {
   display: grid;
   gap: 12px;
-  margin-block: 18px;
-  padding: 13px 14px;
-  border: 1px solid #e8d8e3;
-  border-radius: 10px;
-  background: #fffafd;
+  margin-top: 14px;
+  padding: 19px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 15px 36px #451d3d0a;
 }
 
-.local-ai h3 {
+.ai-settings-panel h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
+  font-weight: 720;
+  letter-spacing: -0.025em;
 }
 
-.local-ai > div:first-child p {
+.ai-settings-panel > div:first-child p {
   margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .local-ai-settings {
@@ -556,20 +561,20 @@ body {
   display: grid;
   gap: 4px;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 650;
 }
 
 .local-ai-settings input {
   min-width: 0;
-  min-height: 36px;
-  padding: 7px 9px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .local-ai-settings input:focus-visible {
@@ -578,13 +583,17 @@ body {
 }
 
 .local-ai-settings .process-button {
-  min-height: 36px;
-  padding-inline: 12px;
+  min-height: 44px;
+  padding-inline: 17px;
   white-space: nowrap;
 }
 
 .ai-error {
   color: #84254c !important;
+}
+
+.ai-settings-success {
+  color: var(--ready) !important;
 }
 
 .ai-review {
@@ -722,6 +731,10 @@ body {
 
   .workspace-header {
     padding: 15px 16px;
+  }
+
+  .ai-settings-panel {
+    padding: 17px;
   }
 
   .workspace-actions {

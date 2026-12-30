@@ -17,6 +17,7 @@ import FuriganaResults from "./FuriganaResults";
 import { analyzeEpub } from "./epub";
 import type { EpubAnalysis } from "./epub";
 import { countExportableCharacters, downloadDictionary } from "./dictionary-export";
+import { reviewAnalysisWithOllama } from "./ollama";
 import "./App.css";
 
 type Book = {
@@ -34,8 +35,46 @@ const statusLabels: Record<Book["status"], string> = {
   ready: "Ready",
   processing: "Processing…",
   processed: "Processed",
-  error: "Could not read file",
+  error: "Could not process book",
 };
+
+const ollamaEndpointKey = "epub-character-dictionary.ollamaEndpoint";
+const ollamaModelKey = "epub-character-dictionary.ollamaModel";
+const defaultOllamaEndpoint = "http://localhost:11434";
+const defaultOllamaModel = "qwen3.5:9b";
+
+function readSetting(key: string, fallback: string) {
+  try {
+    return window.localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function hasSavedAiSettings() {
+  try {
+    return Boolean(window.localStorage.getItem(ollamaEndpointKey)?.trim() && window.localStorage.getItem(ollamaModelKey)?.trim());
+  } catch {
+    return false;
+  }
+}
+
+function writeSetting(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Local storage is optional; the settings still work for this session.
+  }
+}
+
+function isValidOllamaEndpoint(value: string) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -56,10 +95,17 @@ export default function App() {
   const [importError, setImportError] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState("");
+  const [ollamaEndpoint, setOllamaEndpoint] = useState(() => readSetting(ollamaEndpointKey, defaultOllamaEndpoint));
+  const [ollamaModel, setOllamaModel] = useState(() => readSetting(ollamaModelKey, defaultOllamaModel));
+  const [aiSettingsReady, setAiSettingsReady] = useState(hasSavedAiSettings);
+  const [aiSettingsMessage, setAiSettingsMessage] = useState("");
+  const [aiSettingsError, setAiSettingsError] = useState("");
 
   const readyCount = books.filter((book) => book.status === "ready").length;
   const processedCount = books.filter((book) => book.status === "processed").length;
-  const exportBooks = books.flatMap((book) => book.analysis ? [{ title: book.title || book.file.name, analysis: book.analysis }] : []);
+  const exportBooks = books.flatMap((book) => book.status === "processed" && book.analysis
+    ? [{ title: book.title || book.file.name, analysis: book.analysis }]
+    : []);
   const exportableCount = countExportableCharacters(exportBooks);
   const isImporting = books.some((book) => book.status === "queued" || book.status === "reading");
   const isProcessing = books.some((book) => book.status === "processing");
@@ -115,7 +161,7 @@ export default function App() {
   }
 
   async function processAll() {
-    if (workInProgress.current || readyCount === 0) return;
+    if (workInProgress.current || readyCount === 0 || !aiSettingsReady) return;
     workInProgress.current = true;
 
     try {
@@ -123,8 +169,18 @@ export default function App() {
         updateBook(book.id, { status: "processing" });
         try {
           const analysis = await analyzeEpub(book.file);
-          updateBook(book.id, { status: "processed", analysis });
+          const reviewedAnalysis = await reviewAnalysisWithOllama(
+            analysis,
+            {
+              bookTitle: book.title || book.file.name,
+              endpoint: ollamaEndpoint,
+              model: ollamaModel,
+            },
+            { onAnalysisChange: (nextAnalysis) => updateBook(book.id, { analysis: nextAnalysis }) },
+          );
+          updateBook(book.id, { status: "processed", analysis: reviewedAnalysis });
         } catch (error) {
+          console.error("[local-ai] EPUB processing stopped", { book: book.title || book.file.name, error });
           updateBook(book.id, {
             status: "error",
             error: error instanceof Error ? error.message : "This EPUB could not be processed.",
@@ -162,6 +218,30 @@ export default function App() {
     }
   }
 
+  function setAiParameters() {
+    const endpoint = ollamaEndpoint.trim();
+    const model = ollamaModel.trim();
+    if (!isValidOllamaEndpoint(endpoint)) {
+      setAiSettingsReady(false);
+      setAiSettingsMessage("");
+      setAiSettingsError("Enter a valid Ollama URL, such as http://localhost:11434.");
+      return;
+    }
+    if (!model) {
+      setAiSettingsReady(false);
+      setAiSettingsMessage("");
+      setAiSettingsError("Enter an Ollama model name.");
+      return;
+    }
+    writeSetting(ollamaEndpointKey, endpoint);
+    writeSetting(ollamaModelKey, model);
+    setOllamaEndpoint(endpoint);
+    setOllamaModel(model);
+    setAiSettingsReady(true);
+    setAiSettingsError("");
+    setAiSettingsMessage("AI parameters saved. Process All will now run the local AI review automatically.");
+  }
+
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     dragDepth.current = 0;
@@ -196,7 +276,6 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <div className="brand-icon"><BookOpen aria-hidden="true" size={24} /></div>
         <h1>EPUB Character Dictionary</h1>
       </header>
 
@@ -252,6 +331,50 @@ export default function App() {
           </button>
         </div>
         {importError && <p role="alert" className="import-error">{importError}</p>}
+        <section className="ai-settings-panel" aria-labelledby="ai-settings-title">
+          <div>
+            <h3 id="ai-settings-title">AI Settings</h3>
+            <p>Ollama is required for character extraction. The EPUB and its text stay in your browser; only the review request goes to your local Ollama instance.</p>
+          </div>
+          <div className="local-ai-settings">
+            <label>
+              Ollama URL
+              <input
+                value={ollamaEndpoint}
+                onChange={(event) => {
+                  setOllamaEndpoint(event.target.value);
+                  setAiSettingsReady(false);
+                  setAiSettingsMessage("");
+                  setAiSettingsError("");
+                }}
+                disabled={isBusy}
+              />
+            </label>
+            <label>
+              Model
+              <input
+                value={ollamaModel}
+                onChange={(event) => {
+                  setOllamaModel(event.target.value);
+                  setAiSettingsReady(false);
+                  setAiSettingsMessage("");
+                  setAiSettingsError("");
+                }}
+                disabled={isBusy}
+              />
+            </label>
+            <button
+              type="button"
+              className="process-button"
+              disabled={isBusy}
+              onClick={setAiParameters}
+            >
+              Set parameters
+            </button>
+          </div>
+          {aiSettingsError && <p className="ai-error" role="alert">{aiSettingsError}</p>}
+          {aiSettingsMessage && <p className="ai-settings-success" role="status">{aiSettingsMessage}</p>}
+        </section>
       </section>
 
       <section className="workspace" aria-labelledby="library-title">
@@ -260,7 +383,7 @@ export default function App() {
             <h2 id="library-title">Library</h2>
             <p aria-live="polite">
               {isImporting && "Reading EPUBs… "}
-              {isProcessing && "Processing EPUBs… "}
+              {isProcessing && "Extracting and reviewing EPUBs… "}
               {processedCount > 0 ? `${processedCount} processed · ${readyCount} ready` : `${readyCount} of ${books.length} EPUBs ready`}
             </p>
           </div>
@@ -268,7 +391,8 @@ export default function App() {
             <button
               type="button"
               className="process-button"
-              disabled={isBusy || readyCount === 0}
+              disabled={isBusy || readyCount === 0 || !aiSettingsReady}
+              title={!aiSettingsReady ? "Set the AI parameters first" : undefined}
               onClick={() => void processAll()}
             >
               {isProcessing ? "Processing…" : "Process All"}
@@ -414,8 +538,6 @@ export default function App() {
                   {book.analysis && (
                     <FuriganaResults
                       analysis={book.analysis}
-                      bookTitle={book.title || book.file.name}
-                      onAnalysisChange={(analysis) => updateBook(book.id, { analysis })}
                     />
                   )}
                 </>
