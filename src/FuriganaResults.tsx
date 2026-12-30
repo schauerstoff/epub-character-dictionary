@@ -210,7 +210,6 @@ export default function FuriganaResults({
                   {match.ai.givenName && <p>Given name: <span lang="ja">{match.ai.givenName}</span></p>}
                   <p>Gender: {match.ai.gender}</p>
                   <p>Role: {match.ai.role}</p>
-                  <p>Evidence: {match.ai.evidence}</p>
                 </div>
               )}
               <details className="match-passages">
