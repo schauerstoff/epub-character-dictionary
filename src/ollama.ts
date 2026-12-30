@@ -51,7 +51,7 @@ function parseDetailReview(value: unknown): CharacterReview {
     entityType: enumValue(fields.entityType, entityTypes, "unknown"),
     gender: enumValue(fields.gender, genderValues, "unknown"),
     role: textValue(fields.role, ""),
-    evidence: textValue(fields.evidence, "Keine ausreichenden Belege."),
+    evidence: textValue(fields.evidence, "Not enough evidence."),
   };
 }
 
