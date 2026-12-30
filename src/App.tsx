@@ -8,6 +8,7 @@ import {
   FileText,
   LibraryBig,
   LoaderCircle,
+  Pencil,
   Upload,
 } from "lucide-react";
 import FuriganaResults from "./FuriganaResults";
@@ -18,6 +19,7 @@ import "./App.css";
 type Book = {
   id: number;
   file: File;
+  title: string;
   status: "queued" | "reading" | "ready" | "processing" | "processed" | "error";
   analysis?: EpubAnalysis;
   error?: string;
@@ -46,6 +48,7 @@ export default function App() {
   const workInProgress = useRef(false);
   const [books, setBooks] = useState<Book[]>([]);
   const [selectedId, setSelectedId] = useState<number>();
+  const [editingTitleId, setEditingTitleId] = useState<number>();
   const [isDragging, setIsDragging] = useState(false);
   const [importError, setImportError] = useState("");
 
@@ -55,7 +58,7 @@ export default function App() {
   const isProcessing = books.some((book) => book.status === "processing");
   const isBusy = isImporting || isProcessing;
 
-  function updateBook(id: number, update: Partial<Pick<Book, "status" | "analysis" | "error">>) {
+  function updateBook(id: number, update: Partial<Pick<Book, "title" | "status" | "analysis" | "error">>) {
     setBooks((current) => current.map((book) => book.id === id ? { ...book, ...update } : book));
   }
 
@@ -64,7 +67,12 @@ export default function App() {
 
     const incoming = files
       .filter((file) => /\.epub$/i.test(file.name))
-      .map((file): Book => ({ id: nextBookId.current++, file, status: "queued" }));
+      .map((file): Book => ({
+        id: nextBookId.current++,
+        file,
+        title: file.name.replace(/\.epub$/i, "") || file.name,
+        status: "queued",
+      }));
 
     setImportError(incoming.length < files.length ? "Only .epub files can be added." : "");
     if (incoming.length === 0) return;
@@ -219,13 +227,13 @@ export default function App() {
         </header>
 
         <div className="workspace-body">
-          <aside className="book-sidebar" aria-label="EPUB files">
+          <aside className="book-sidebar" aria-label="Books">
             <div className="sidebar-heading">
-              <h3>EPUB files</h3>
+              <h3>Books</h3>
               <span>{books.length}</span>
             </div>
             {books.length > 0 ? (
-              <div ref={tabList} role="tablist" aria-label="EPUB files" aria-orientation="vertical">
+              <div ref={tabList} role="tablist" aria-label="Books" aria-orientation="vertical">
                 {books.map((book, index) => (
                   <button
                     key={book.id}
@@ -241,7 +249,7 @@ export default function App() {
                   >
                     <FileText size={18} aria-hidden="true" />
                     <span className="book-tab-copy">
-                      <span className="book-tab-name" title={book.file.name}>{book.file.name}</span>
+                      <span className="book-tab-name" title={book.title || book.file.name}>{book.title || book.file.name}</span>
                       <span className={`book-tab-status status-${book.status}`}>{statusLabels[book.status]}</span>
                     </span>
                   </button>
@@ -273,7 +281,44 @@ export default function App() {
                   <div className="detail-heading">
                     <div className="detail-icon"><BookOpen size={28} strokeWidth={1.6} aria-hidden="true" /></div>
                     <div>
-                      <h3>{book.file.name.replace(/\.epub$/i, "") || book.file.name}</h3>
+                      <div className="book-title-row">
+                        {editingTitleId === book.id ? (
+                          <>
+                            <input
+                              className="book-title-input"
+                              aria-label="Book title"
+                              value={book.title}
+                              autoFocus
+                              onChange={(event) => updateBook(book.id, { title: event.target.value })}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === "Escape") setEditingTitleId(undefined);
+                              }}
+                            />
+                            <button
+                              className="title-edit-button"
+                              type="button"
+                              aria-label="Finish editing title"
+                              title="Finish editing title"
+                              onClick={() => setEditingTitleId(undefined)}
+                            >
+                              <Check size={17} aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <h3>{book.title}</h3>
+                            <button
+                              className="title-edit-button"
+                              type="button"
+                              aria-label="Edit book title"
+                              title="Edit book title"
+                              onClick={() => setEditingTitleId(book.id)}
+                            >
+                              <Pencil size={16} aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                       <p>{book.file.name}</p>
                     </div>
                   </div>
@@ -294,7 +339,7 @@ export default function App() {
                   {book.analysis && (
                     <FuriganaResults
                       analysis={book.analysis}
-                      bookTitle={book.file.name}
+                      bookTitle={book.title || book.file.name}
                       onAnalysisChange={(analysis) => updateBook(book.id, { analysis })}
                     />
                   )}
