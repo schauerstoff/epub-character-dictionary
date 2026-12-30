@@ -8,13 +8,17 @@ A browser-based tool for extracting Ruby/Furigana entries from Japanese EPUB fil
 - [x] Direct Ruby/Furigana extraction from EPUB XHTML
 - [x] Adjacent ruby fragments combined into one spelling and reading
 - [x] Optional (but recommended) local AI refinement
-- [ ] Yomitan-compatible dictionary export
+- [x] Yomitan-compatible dictionary export
 
 ## How it works
 
 **Process All** reads the EPUB files in the browser. It extracts `<ruby>` base text and all `<rb>`/`<rt>` pairs, keeps the original Ruby parts, combines directly adjacent ruby fragments, and groups identical spellings. For every spelling it shows the observed Furigana, total occurrence count, and the first five context passages.
 
 There is no external dictionary or application server. The EPUB and extracted text stay on the user's device; the optional AI step only contacts the local Ollama URL you configure.
+
+## Export a dictionary
+
+After the local AI review has confirmed character names, click **Export as Dictionary** next to **Process All**. The app combines all analyzed books, removes duplicate term/reading pairs, and downloads a Yomitan-compatible ZIP containing `index.json` and `term_bank_1.json`. The browser export uses the same `Character` fields as the original build scripts in `localfiles` (`fullKanji`, `fullReading`, `fullRomaji`, family/given names, gender, role, nicknames, and source).
 
 ## Optional local AI review
 

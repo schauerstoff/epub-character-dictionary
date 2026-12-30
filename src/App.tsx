@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   CircleAlert,
+  Download,
   FileText,
   LibraryBig,
   LoaderCircle,
@@ -15,6 +16,7 @@ import {
 import FuriganaResults from "./FuriganaResults";
 import { analyzeEpub } from "./epub";
 import type { EpubAnalysis } from "./epub";
+import { countExportableCharacters, downloadDictionary } from "./dictionary-export";
 import "./App.css";
 
 type Book = {
@@ -52,9 +54,13 @@ export default function App() {
   const [editingTitleId, setEditingTitleId] = useState<number>();
   const [isDragging, setIsDragging] = useState(false);
   const [importError, setImportError] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   const readyCount = books.filter((book) => book.status === "ready").length;
   const processedCount = books.filter((book) => book.status === "processed").length;
+  const exportBooks = books.flatMap((book) => book.analysis ? [{ title: book.title || book.file.name, analysis: book.analysis }] : []);
+  const exportableCount = countExportableCharacters(exportBooks);
   const isImporting = books.some((book) => book.status === "queued" || book.status === "reading");
   const isProcessing = books.some((book) => book.status === "processing");
   const isBusy = isImporting || isProcessing;
@@ -140,6 +146,19 @@ export default function App() {
       await importBooks([file]);
     } catch {
       setImportError("The test EPUB could not be loaded.");
+    }
+  }
+
+  async function exportAsDictionary() {
+    if (isExporting || exportableCount === 0) return;
+    setIsExporting(true);
+    setExportError("");
+    try {
+      await downloadDictionary(exportBooks);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "The dictionary could not be exported.");
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -245,18 +264,31 @@ export default function App() {
               {processedCount > 0 ? `${processedCount} processed · ${readyCount} ready` : `${readyCount} of ${books.length} EPUBs ready`}
             </p>
           </div>
-          <button
-            type="button"
-            className="process-button"
-            disabled={isBusy || readyCount === 0}
-            onClick={() => void processAll()}
-          >
-            {isProcessing ? "Processing…" : "Process All"}
-            {isProcessing
-              ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
-              : <ArrowRight size={17} aria-hidden="true" />}
-          </button>
+          <div className="workspace-actions">
+            <button
+              type="button"
+              className="process-button"
+              disabled={isBusy || readyCount === 0}
+              onClick={() => void processAll()}
+            >
+              {isProcessing ? "Processing…" : "Process All"}
+              {isProcessing
+                ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
+                : <ArrowRight size={17} aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className="export-button"
+              disabled={isBusy || isExporting || exportableCount === 0}
+              title={exportableCount === 0 ? "Run the local AI review first" : `Export ${exportableCount} confirmed character${exportableCount === 1 ? "" : "s"}`}
+              onClick={() => void exportAsDictionary()}
+            >
+              {isExporting ? "Exporting…" : "Export as Dictionary"}
+              {isExporting ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
+            </button>
+          </div>
         </header>
+        {exportError && <p className="export-error" role="alert">{exportError}</p>}
 
         <div className="workspace-body">
           <aside className="book-sidebar" aria-label="Books">

@@ -29,8 +29,14 @@ Return exactly one JSON object with a "reviews" array. Return exactly one object
       "entry": 1,
       "isName": boolean,
       "characterName": string,
+      "fullKanji": string,
+      "fullReading": string,
+      "fullRomaji": string,
       "familyName": string,
+      "familyReading": string,
       "givenName": string,
+      "givenReading": string,
+      "nicknames": [{ "term": string, "reading": string }],
       "entityType": "person" | "place" | "organization" | "title" | "object" | "other" | "unknown",
       "gender": "male" | "female" | "unknown",
       "role": string,
@@ -39,4 +45,4 @@ Return exactly one JSON object with a "reviews" array. Return exactly one object
   ]
 }
 
-Use the exact Japanese text from the Entry, Ruby parts, and supplied passages for characterName, familyName, and givenName; never invent spelling. If a standalone family or given name is connected to a full name in the passages, return that full name as characterName. Leave familyName or givenName empty when the split is not supported by the text. Write role and evidence in English. Keep all fields short. Use an empty role when it would spoil the story. Do not add Markdown or any other fields.`;
+Use the exact Japanese text from the Entry, Ruby parts, and supplied passages for characterName, fullKanji, familyName, and givenName; never invent Japanese spelling. fullKanji should be the complete name as it appears in the book, including family and given name when the text supports both. fullReading should be the complete Hiragana reading for fullKanji. If the entry is only a family name or only a given name, leave the unsupported half empty. Return familyReading and givenReading only when the matching split is supported. fullRomaji should be a short Hepburn-style romanization; leave it empty if you cannot determine it confidently. Include only aliases or honorific forms that are explicitly visible in the passages in nicknames, otherwise return an empty array. If a standalone family or given name is connected to a full name in the passages, return that full name as characterName. Write role and evidence in English. Keep all fields short. Use an empty role when it would spoil the story. Do not add Markdown or any other fields.`;

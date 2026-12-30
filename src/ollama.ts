@@ -31,6 +31,20 @@ function textValue(value: unknown, fallback: string) {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
+function parseNicknames(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((nickname) => {
+    if (typeof nickname === "string") {
+      const term = nickname.trim();
+      return term ? [{ term, reading: "" }] : [];
+    }
+    if (!nickname || typeof nickname !== "object") return [];
+    const fields = nickname as Record<string, unknown>;
+    const term = textValue(fields.term, "");
+    return term ? [{ term, reading: textValue(fields.reading, "") }] : [];
+  });
+}
+
 function parseTriageReview(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Ollama returned an invalid triage object.");
   const fields = value as Record<string, unknown>;
@@ -46,8 +60,14 @@ function parseDetailReview(value: unknown): CharacterReview {
   return {
     isName: fields.isName,
     characterName: textValue(fields.characterName, ""),
+    fullKanji: textValue(fields.fullKanji, ""),
+    fullReading: textValue(fields.fullReading, ""),
+    fullRomaji: textValue(fields.fullRomaji, ""),
     familyName: textValue(fields.familyName, ""),
+    familyReading: textValue(fields.familyReading, ""),
     givenName: textValue(fields.givenName, ""),
+    givenReading: textValue(fields.givenReading, ""),
+    nicknames: parseNicknames(fields.nicknames),
     entityType: enumValue(fields.entityType, entityTypes, "unknown"),
     gender: enumValue(fields.gender, genderValues, "unknown"),
     role: textValue(fields.role, ""),

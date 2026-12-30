@@ -14,8 +14,14 @@ export type FuriganaPart = {
 export type CharacterReview = {
   isName: boolean;
   characterName: string;
+  fullKanji: string;
+  fullReading: string;
+  fullRomaji: string;
   familyName: string;
+  familyReading: string;
   givenName: string;
+  givenReading: string;
+  nicknames: Array<{ term: string; reading: string }>;
   entityType: "person" | "place" | "organization" | "title" | "object" | "other" | "unknown";
   gender: "male" | "female" | "unknown";
   role: string;
