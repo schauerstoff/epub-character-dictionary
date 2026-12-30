@@ -119,6 +119,19 @@ export default function App() {
     }
   }
 
+  async function loadTestEpub() {
+    if (workInProgress.current) return;
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}furigana-test-book.epub`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const file = new File([blob], "Furigana Test Book.epub", { type: "application/epub+zip" });
+      await importBooks([file]);
+    } catch {
+      setImportError("The test EPUB could not be loaded.");
+    }
+  }
+
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     dragDepth.current = 0;
@@ -198,6 +211,14 @@ export default function App() {
             onClick={() => fileInput.current?.click()}
           >
             Choose files
+          </button>
+          <button
+            type="button"
+            className="choose-button test-button"
+            disabled={isBusy}
+            onClick={() => void loadTestEpub()}
+          >
+            Use test EPUB
           </button>
         </div>
         {importError && <p role="alert" className="import-error">{importError}</p>}
