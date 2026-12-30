@@ -9,6 +9,7 @@ import {
   LibraryBig,
   LoaderCircle,
   Pencil,
+  Trash2,
   Upload,
 } from "lucide-react";
 import FuriganaResults from "./FuriganaResults";
@@ -60,6 +61,16 @@ export default function App() {
 
   function updateBook(id: number, update: Partial<Pick<Book, "title" | "status" | "analysis" | "error">>) {
     setBooks((current) => current.map((book) => book.id === id ? { ...book, ...update } : book));
+  }
+
+  function removeBook(id: number) {
+    const book = books.find((entry) => entry.id === id);
+    if (!book || !window.confirm(`Remove "${book.title || book.file.name}" from the Books list?`)) return;
+    const index = books.findIndex((book) => book.id === id);
+    const remaining = books.filter((book) => book.id !== id);
+    setBooks(remaining);
+    setEditingTitleId((current) => current === id ? undefined : current);
+    if (selectedId === id) setSelectedId(remaining[Math.min(index, remaining.length - 1)]?.id);
   }
 
   async function importBooks(files: File[]) {
@@ -160,7 +171,7 @@ export default function App() {
 
     event.preventDefault();
     setSelectedId(books[nextIndex].id);
-    tabList.current?.querySelectorAll("button")[nextIndex]?.focus();
+    tabList.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
   }
 
   return (
@@ -256,24 +267,35 @@ export default function App() {
             {books.length > 0 ? (
               <div ref={tabList} role="tablist" aria-label="Books" aria-orientation="vertical">
                 {books.map((book, index) => (
-                  <button
-                    key={book.id}
-                    id={`book-tab-${book.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={book.id === selectedId}
-                    aria-controls={`book-panel-${book.id}`}
-                    tabIndex={book.id === selectedId ? 0 : -1}
-                    className="book-tab"
-                    onClick={() => setSelectedId(book.id)}
-                    onKeyDown={(event) => handleTabKey(event, index)}
-                  >
-                    <FileText size={18} aria-hidden="true" />
-                    <span className="book-tab-copy">
-                      <span className="book-tab-name" title={book.title || book.file.name}>{book.title || book.file.name}</span>
-                      <span className={`book-tab-status status-${book.status}`}>{statusLabels[book.status]}</span>
-                    </span>
-                  </button>
+                  <div key={book.id} className={`book-tab-row${book.id === selectedId ? " is-selected" : ""}`} role="presentation">
+                    <button
+                      id={`book-tab-${book.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={book.id === selectedId}
+                      aria-controls={`book-panel-${book.id}`}
+                      tabIndex={book.id === selectedId ? 0 : -1}
+                      className="book-tab"
+                      onClick={() => setSelectedId(book.id)}
+                      onKeyDown={(event) => handleTabKey(event, index)}
+                    >
+                      <FileText size={18} aria-hidden="true" />
+                      <span className="book-tab-copy">
+                        <span className="book-tab-name" title={book.title || book.file.name}>{book.title || book.file.name}</span>
+                        <span className={`book-tab-status status-${book.status}`}>{statusLabels[book.status]}</span>
+                      </span>
+                    </button>
+                    <button
+                      className="remove-book-button"
+                      type="button"
+                      aria-label={`Remove ${book.title || book.file.name}`}
+                      title="Remove book"
+                      disabled={isBusy || book.status === "processing"}
+                      onClick={() => removeBook(book.id)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : <p className="sidebar-empty">No EPUBs added yet.</p>}

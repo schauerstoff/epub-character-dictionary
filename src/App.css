@@ -233,11 +233,12 @@ body {
 
 .book-tab {
   display: flex;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 10px;
   padding: 10px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 10px;
   color: var(--muted);
   cursor: pointer;
@@ -249,12 +250,11 @@ body {
 }
 
 .book-tab:hover {
-  background: #f4edf3;
+  background: transparent;
 }
 
 .book-tab[aria-selected="true"] {
-  border-color: #efd0e1;
-  background: var(--pink-soft);
+  background: transparent;
   color: #8d2359;
 }
 
@@ -276,6 +276,52 @@ body {
 .book-tab-status {
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.book-tab-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.book-tab-row:hover {
+  background: #f4edf3;
+}
+
+.book-tab-row.is-selected {
+  border-color: #efd0e1;
+  background: var(--pink-soft);
+}
+
+.remove-book-button {
+  display: inline-grid;
+  flex: none;
+  width: 32px;
+  margin-right: 4px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.remove-book-button:hover:not(:disabled) {
+  border-color: #e8bfd1;
+  background: #fff0f6;
+  color: #a1294b;
+}
+
+.remove-book-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.remove-book-button:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 .book-panel {
