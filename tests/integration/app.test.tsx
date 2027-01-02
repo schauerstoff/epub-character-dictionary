@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFile } from "node:fs/promises";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "../../src/App";
-import { firstMeetingEpub } from "../fixtures/epubs";
+import { firstMeetingEpub, honorificsEpub } from "../fixtures/epubs";
 import { firstMeetingReply } from "../fixtures/ollama";
 import type { ChatRequest } from "../fixtures/ollama";
 
@@ -14,17 +15,86 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function renderWithBook() {
+async function renderWithBook(buildEpub = firstMeetingEpub) {
   const user = userEvent.setup();
   const { container } = render(<App />);
   const process = screen.getByRole("button", { name: "Process All" });
   expect(process).toBeDisabled();
-  const file = new File([await firstMeetingEpub()], "First Meeting.epub", { type: "application/epub+zip" });
+  const file = new File([await buildEpub()], "First Meeting.epub", { type: "application/epub+zip" });
   await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file);
   const book = await screen.findByRole("tab", { name: /First Meeting/u });
   await waitFor(() => expect(process).toBeEnabled());
   return { user, book, process };
 }
+
+it("shows prepared demo results and enables export with an unusable Ollama URL", async () => {
+  const epub = await readFile("public/furigana-test-book.epub");
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(Uint8Array.from(epub)));
+  vi.stubGlobal("fetch", fetchMock);
+  localStorage.setItem("epub-character-dictionary.ollamaEndpoint", "invalid");
+  const user = userEvent.setup();
+  render(<App />);
+
+  await user.click(screen.getByRole("checkbox", { name: "Search names by honorific" }));
+  await user.click(screen.getByRole("button", { name: "Try Demo EPUB" }));
+  expect(await screen.findByText("The prepared review discarded 5 entries as non-character names.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Export as Dictionary" })).toBeEnabled();
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/furigana-test-book.epub");
+});
+
+it("resolves honorific names and uses one configured passage for checking and refinement", async () => {
+  const { user, book, process } = await renderWithBook(honorificsEpub);
+  const checkbox = screen.getByRole("checkbox", { name: "Search names by honorific" });
+  expect(checkbox).not.toBeChecked();
+  await user.click(checkbox);
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Context characters on each side" }), { target: { value: "20" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Passages for detail review" }), { target: { value: "1" } });
+  const reply = (reviews: unknown[]) => Response.json({ message: { content: JSON.stringify({ reviews }) } });
+  const fetchMock = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(reply([{ entry: 1, name: "リナ" }, { entry: 2, name: null }, { entry: 3, name: null }]))
+    .mockResolvedValueOnce(reply([{ entry: 1, isName: true }, { entry: 2, isName: false }]))
+    .mockResolvedValueOnce(reply([{ entry: 1, isName: true, characterName: "リナ", role: "A friend." }]));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await user.click(process);
+  await within(book).findByText("Processed");
+  expect(screen.getByText("Role: A friend.")).toBeVisible();
+  expect(screen.getByText("りな", { exact: true })).toBeVisible();
+  const prompts = fetchMock.mock.calls.map(([, request]) => (JSON.parse(String(request?.body)) as ChatRequest).messages[1].content);
+  expect(prompts).toHaveLength(3);
+  expect(prompts[0]).toContain("【リナ】[さん]");
+  expect(prompts[1]).toContain("First context:");
+  expect(prompts[2]).toContain("First passages:");
+  expect(prompts[2]).not.toContain("  2. [Section");
+});
+
+it("resets and saves the name extraction defaults", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const settings = () => within(screen.getByRole("region", { name: "Name Extraction Settings" }));
+  const fields = () => ({
+    honorifics: settings().getByRole("checkbox", { name: "Search names by honorific" }),
+    context: settings().getByRole("spinbutton", { name: "Context characters on each side" }),
+    passages: settings().getByRole("spinbutton", { name: "Passages for detail review" }),
+  });
+  const { honorifics, context, passages } = fields();
+
+  await user.click(honorifics);
+  fireEvent.change(context, { target: { value: "150" } });
+  fireEvent.change(passages, { target: { value: "8" } });
+  await user.click(settings().getByRole("button", { name: "Reset to default" }));
+
+  const expectDefaults = () => {
+    const reset = fields();
+    expect(reset.honorifics).not.toBeChecked();
+    expect(reset.context).toHaveValue(100);
+    expect(reset.passages).toHaveValue(5);
+  };
+  expectDefaults();
+  cleanup();
+  render(<App />);
+  expectDefaults();
+});
 
 it("validates changed Ollama settings and restores confirmed values on reload", async () => {
   const { user, process } = await renderWithBook();

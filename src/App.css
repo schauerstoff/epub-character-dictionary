@@ -547,10 +547,17 @@ body {
   font-size: 0.82rem;
 }
 
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
+}
+
 .ai-settings-panel {
   display: grid;
   gap: 12px;
-  margin-top: 14px;
   padding: 19px 24px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -571,11 +578,42 @@ body {
   font-size: 0.9rem;
 }
 
+.extraction-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.extraction-option input {
+  appearance: auto;
+  accent-color: var(--pink);
+}
+
+.extraction-option input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
 .local-ai-settings {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(130px, 0.8fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
+}
+
+.local-ai-settings.extraction-limits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.extraction-reset {
+  justify-self: start;
+}
+
+.local-ai-settings > button {
+  justify-self: start;
 }
 
 .local-ai-settings label {
@@ -740,7 +778,7 @@ body {
     width: 100%;
   }
 
-  .local-ai-settings {
+  .settings-grid {
     grid-template-columns: 1fr;
   }
 

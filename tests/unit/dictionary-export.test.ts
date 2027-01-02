@@ -52,3 +52,21 @@ it("blocks export when there are no confirmed names", async () => {
   expect(countExportableCharacters(books)).toBe(0);
   await expect(buildDictionaryZip(books)).rejects.toThrow("No confirmed character names");
 });
+
+it("exports a Katakana name with its kana reading even when Ollama leaves the reading empty", async () => {
+  const book: EpubAnalysis = {
+    ...analysis,
+    matches: [{
+      text: "リナ", furigana: [], rubyParts: [], kanaReading: "りな", honorifics: ["さん"], count: 1, passages: [],
+      ai: {
+        ...firstMeetingReview, fullKanji: "リナ", characterName: "リナ", fullReading: "", fullRomaji: "",
+        familyName: "", familyReading: "", givenName: "", givenReading: "", nicknames: [], role: "A friend.",
+      },
+    }],
+  };
+  const result = await buildDictionaryZip([{ title: "Honorifics", analysis: book }]);
+  const zip = await JSZip.loadAsync(await result.arrayBuffer());
+  const terms = JSON.parse(await zip.file("term_bank_1.json")!.async("string")) as unknown[][];
+  expect(terms.map((term) => term.slice(0, 2))).toEqual([["リナ", "りな"]]);
+  expect(JSON.stringify(terms)).toContain("A friend.");
+});

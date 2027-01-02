@@ -1,4 +1,6 @@
 import JSZip from "jszip";
+import { defaultPassageSettings, passageContext } from "./passage-settings";
+import type { PassageSettings } from "./passage-settings";
 
 export type FuriganaOccurrence = {
   surface: string;
@@ -34,6 +36,8 @@ export type FuriganaMatch = {
   rubyParts: FuriganaPart[];
   count: number;
   passages: { section: number; before: string; after: string }[];
+  honorifics?: string[];
+  kanaReading?: string;
   ai?: CharacterReview;
 };
 
@@ -41,9 +45,11 @@ export type EpubAnalysis = {
   sectionCount: number;
   textCharacterCount: number;
   foundFuriganaCount: number;
+  honorificCandidateCount?: number;
   confirmedNameCount: number;
   matches: FuriganaMatch[];
   discardedCount: number;
+  passageSettings?: PassageSettings;
 };
 
 const archiveRoot = new URL("https://epub.invalid/");
@@ -165,7 +171,13 @@ function extractText(source: string): { text: string; furigana: FuriganaOccurren
   return { text: text.replace(/\s+/gu, " ").trim(), furigana };
 }
 
-function addPassages(match: FuriganaMatch, sections: string[]) {
+export function addPassages(
+  match: FuriganaMatch,
+  sections: string[],
+  settings: PassageSettings,
+  acceptOccurrence?: (text: string, start: number, end: number) => boolean,
+) {
+  if (!match.text) return;
   const passages: FuriganaMatch["passages"] = [];
   let count = 0;
 
@@ -173,15 +185,17 @@ function addPassages(match: FuriganaMatch, sections: string[]) {
     const text = sections[section];
     let offset = text.indexOf(match.text);
     while (offset !== -1) {
-      count += 1;
-      if (passages.length < 5) {
-        passages.push({
-          section: section + 1,
-          before: text.slice(Math.max(0, offset - 100), offset),
-          after: text.slice(offset + match.text.length, offset + match.text.length + 100),
-        });
+      const end = offset + match.text.length;
+      if (!acceptOccurrence || acceptOccurrence(text, offset, end)) {
+        count += 1;
+        if (passages.length < settings.maxPassages) {
+          passages.push({
+            section: section + 1,
+            ...passageContext(text, offset, end, settings.contextCharacters),
+          });
+        }
       }
-      offset = text.indexOf(match.text, offset + Math.max(match.text.length, 1));
+      offset = text.indexOf(match.text, end);
     }
   }
 
@@ -189,7 +203,10 @@ function addPassages(match: FuriganaMatch, sections: string[]) {
   match.passages = passages;
 }
 
-export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
+export async function extractEpub(
+  file: File,
+  passageSettings = defaultPassageSettings,
+): Promise<{ analysis: EpubAnalysis; sections: string[] }> {
   const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
     throw new Error("This file could not be opened as an EPUB archive.");
   });
@@ -261,13 +278,21 @@ export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
   }
 
   if (sectionCount === 0) throw new Error("No HTML reading sections were found in this EPUB.");
-  for (const match of matches.values()) addPassages(match, sections);
+  for (const match of matches.values()) addPassages(match, sections, passageSettings);
   return {
-    sectionCount,
-    textCharacterCount,
-    foundFuriganaCount: matches.size,
-    confirmedNameCount: 0,
-    discardedCount: 0,
-    matches: [...matches.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, "ja")),
+    sections,
+    analysis: {
+      sectionCount,
+      textCharacterCount,
+      foundFuriganaCount: matches.size,
+      confirmedNameCount: 0,
+      discardedCount: 0,
+      passageSettings,
+      matches: [...matches.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, "ja")),
+    },
   };
+}
+
+export async function analyzeEpub(file: File): Promise<EpubAnalysis> {
+  return (await extractEpub(file)).analysis;
 }

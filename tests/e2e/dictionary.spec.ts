@@ -5,6 +5,29 @@ import { firstMeetingEpub } from "../fixtures/epubs";
 import { firstMeetingReply } from "../fixtures/ollama";
 import type { ChatRequest } from "../fixtures/ollama";
 
+test("shows name extraction first and stacks the settings panels on narrow screens", async ({ page }) => {
+  await page.goto("/");
+  const extraction = page.getByRole("region", { name: "Name Extraction Settings" });
+  const ai = page.getByRole("region", { name: "AI Settings" });
+  const context = extraction.getByRole("spinbutton", { name: "Context characters on each side" });
+  const passages = extraction.getByRole("spinbutton", { name: "Passages for detail review" });
+  const extractionBox = (await extraction.boundingBox())!;
+  const aiBox = (await ai.boundingBox())!;
+  expect(extractionBox.x).toBeLessThan(aiBox.x);
+  expect(extractionBox.y).toBe(aiBox.y);
+  const contextBox = (await context.boundingBox())!;
+  const passagesBox = (await passages.boundingBox())!;
+  expect(contextBox.x).toBeLessThan(passagesBox.x);
+  expect(contextBox.y).toBe(passagesBox.y);
+
+  await page.setViewportSize({ width: 440, height: 900 });
+  const stackedExtraction = (await extraction.boundingBox())!;
+  const stackedAi = (await ai.boundingBox())!;
+  expect(stackedExtraction.x).toBe(stackedAi.x);
+  expect(stackedExtraction.y).toBeLessThan(stackedAi.y);
+  expect((await context.boundingBox())!.y).toBe((await passages.boundingBox())!.y);
+});
+
 test("uploads an EPUB, reviews names, and downloads its Yomitan dictionary", async ({ page }) => {
   const requests: ChatRequest[] = [];
   await page.route("http://localhost:11434/api/chat", async (route) => {

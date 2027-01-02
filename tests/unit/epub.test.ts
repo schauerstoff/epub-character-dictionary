@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEpub } from "../../src/epub";
+import { analyzeEpub, extractEpub } from "../../src/epub";
 import { firstMeetingEpub, multipleReadingsEpub, readingOrderEpub } from "../fixtures/epubs";
 
 const epubFile = (buffer: ArrayBuffer) => new File([buffer], "fixture.epub", { type: "application/epub+zip" });
 
 describe("EPUB extraction", () => {
+  it("uses the selected passage count and character width for Furigana candidates", async () => {
+    const { analysis } = await extractEpub(epubFile(await multipleReadingsEpub()), {
+      contextCharacters: 25,
+      maxPassages: 2,
+    });
+
+    expect(analysis.matches[0].count).toBe(6);
+    expect(analysis.matches[0].passages).toHaveLength(2);
+    expect(analysis.matches[0].passages[0]).toEqual({ section: 1, before: "前".repeat(25), after: "後".repeat(25) });
+  });
   it("merges adjacent ruby, preserves ruby parts, and counts unannotated mentions", async () => {
     const analysis = await analyzeEpub(epubFile(await firstMeetingEpub()));
 

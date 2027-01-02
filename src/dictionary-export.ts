@@ -57,8 +57,17 @@ function characterFromMatch(match: FuriganaMatch, source: string): Character | u
   const givenName = normalize(review.givenName);
   const givenReading = normalize(review.givenReading);
   const splitReading = familyReading || givenReading ? `${familyReading}${givenReading}` : "";
-  const fullReading = normalize(review.fullReading || splitReading || match.furigana[0] || "");
+  const observedName = normalize(match.text);
+  const observedKana = fullKanji === observedName ? match.kanaReading : undefined;
+  const fullReading = normalize(observedKana || review.fullReading || splitReading || match.furigana[0] || "");
   const hasSplit = Boolean(familyName || givenName);
+  const nicknames = review.nicknames.map((nickname) => ({
+    term: normalize(nickname.term),
+    reading: normalize(nickname.reading),
+  })).filter((nickname) => nickname.term);
+  if (match.kanaReading && fullKanji !== observedName && !nicknames.some(({ term }) => term === observedName)) {
+    nicknames.push({ term: observedName, reading: match.kanaReading });
+  }
 
   return {
     fullKanji,
@@ -70,10 +79,7 @@ function characterFromMatch(match: FuriganaMatch, source: string): Character | u
     firstReading: givenReading || (!hasSplit ? fullReading : ""),
     gender: review.gender,
     description: normalize(review.role),
-    nicknames: review.nicknames.map((nickname) => ({
-      term: normalize(nickname.term),
-      reading: normalize(nickname.reading),
-    })).filter((nickname) => nickname.term),
+    nicknames,
     source,
   };
 }

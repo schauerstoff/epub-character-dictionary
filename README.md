@@ -14,7 +14,7 @@ For everyday use, [run the app locally with Ollama](#run-locally-recommended). T
 
 ## How it works
 
-**Process All** reads the EPUB files in the browser. It extracts `<ruby>` base text and all `<rb>`/`<rt>` pairs, keeps the original Ruby parts, combines directly adjacent ruby fragments, and groups identical spellings. For every spelling it shows the observed Furigana, total occurrence count, and the first five context passages.
+**Process All** reads the EPUB files in the browser. It extracts `<ruby>` base text and all `<rb>`/`<rt>` pairs, keeps the original Ruby parts, combines directly adjacent ruby fragments, and groups identical spellings. For every spelling it shows the observed Furigana, total occurrence count, and up to five context passages by default.
 
 The browser reads the EPUB and sends excerpts to the Ollama server configured under **AI Settings**. With the default URL, that server runs on your device.
 
@@ -44,13 +44,17 @@ Open the local URL printed by Vite, usually `http://localhost:5173`. Running loc
 
 ### GitHub Pages demo
 
-Click **Try the demo EPUB** on [GitHub Pages](https://schauerstoff.github.io/epub-name-dictionary/) to explore *The Clock at the Rainy Station*, a short fictional story written for this project. The browser reads the bundled EPUB, applies prepared review results to the Furigana matches, and builds a real Yomitan dictionary with **Export as Dictionary**. The hosted demo uses the bundled book and runs entirely in the browser with no API calls.
+Click **Try Demo EPUB** on [GitHub Pages](https://schauerstoff.github.io/epub-name-dictionary/) or in the local app to explore *The Clock at the Rainy Station*, a short fictional story written for this project. The browser reads the bundled EPUB, applies prepared review results to the Furigana matches, and builds a real Yomitan dictionary with **Export as Dictionary**. The demo runs entirely in the browser and does not require Ollama.
 
 Use the [local setup](#run-locally-recommended) to process your own EPUBs with Ollama. If you previously added the Pages origin with `launchctl setenv OLLAMA_ORIGINS`, you can clear that setting with `launchctl unsetenv OLLAMA_ORIGINS` and restart Ollama.
 
 ### AI processing
 
-**Process All** runs Furigana extraction followed by two review stages. The app first sends entries in large batches for an `isName` decision. It then sends the surviving entries in smaller batches with up to five passages and asks for the Character fields, entity type, gender, non-spoiler role, and evidence. The result list keeps entries classified as character names.
+Use **Name Extraction Settings** to choose 20–500 context characters on each side of a match and 1–10 passages for detailed review. The defaults are 100 characters and five passages. The fast name check always uses the first passage.
+
+Enable **Search names by honorific** to also find names without Furigana, including Katakana names. The browser looks for common suffixes such as `さん`, `ちゃん`, `君`, and `先生`. It sends a window of up to 20 characters before each suffix plus the surrounding context to Ollama to identify the exact name. Existing Furigana entries and additional names are combined by spelling before review. [Japanese name honorifics](https://www.tofugu.com/japanese/name-enders/)
+
+**Process All** sends the candidates in large batches for an `isName` decision. It then sends the surviving entries in smaller batches with the selected passages and asks for the Character fields, entity type, gender, non-spoiler role, and evidence. The result list keeps entries classified as character names.
 
 The editable system prompt is [src/prompts/character-analysis.ts](src/prompts/character-analysis.ts). Adjust it when you want different fields or stricter evidence rules.
 
