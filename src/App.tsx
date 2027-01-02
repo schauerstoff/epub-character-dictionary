@@ -541,7 +541,6 @@ export default function App() {
           ))}
         </div>
       </section>
-      <footer className="local-note">EPUB files are processed locally in your browser.</footer>
     </main>
   );
 }

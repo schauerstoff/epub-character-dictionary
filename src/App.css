@@ -57,7 +57,7 @@ body {
 }
 
 .upload-section {
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 
 .upload-zone {
@@ -651,8 +651,7 @@ body {
 }
 
 .match-heading span,
-.match-passages,
-.local-note {
+.match-passages {
   color: var(--muted);
   font-size: 0.78rem;
 }
@@ -690,11 +689,6 @@ body {
 .match-passages mark {
   background: var(--pink-soft);
   color: var(--ink);
-}
-
-.local-note {
-  margin-top: 14px;
-  text-align: right;
 }
 
 .spinner {
