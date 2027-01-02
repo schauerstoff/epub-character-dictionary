@@ -51,14 +51,6 @@ function readSetting(key: string, fallback: string) {
   }
 }
 
-function hasSavedAiSettings() {
-  try {
-    return Boolean(window.localStorage.getItem(ollamaEndpointKey)?.trim() && window.localStorage.getItem(ollamaModelKey)?.trim());
-  } catch {
-    return false;
-  }
-}
-
 function writeSetting(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
@@ -97,7 +89,10 @@ export default function App() {
   const [exportError, setExportError] = useState("");
   const [ollamaEndpoint, setOllamaEndpoint] = useState(() => readSetting(ollamaEndpointKey, defaultOllamaEndpoint));
   const [ollamaModel, setOllamaModel] = useState(() => readSetting(ollamaModelKey, defaultOllamaModel));
-  const [aiSettingsReady, setAiSettingsReady] = useState(hasSavedAiSettings);
+  const [aiSettingsReady, setAiSettingsReady] = useState(() => (
+    isValidOllamaEndpoint(readSetting(ollamaEndpointKey, defaultOllamaEndpoint))
+    && Boolean(readSetting(ollamaModelKey, defaultOllamaModel).trim())
+  ));
   const [aiSettingsMessage, setAiSettingsMessage] = useState("");
   const [aiSettingsError, setAiSettingsError] = useState("");
 
@@ -365,7 +360,7 @@ export default function App() {
             </label>
             <button
               type="button"
-              className="process-button"
+              className="choose-button"
               disabled={isBusy}
               onClick={setAiParameters}
             >
