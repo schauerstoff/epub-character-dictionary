@@ -184,12 +184,12 @@ export async function buildDictionaryZip(books: ExportBook[]) {
   for (const character of characters) addCharacterEntries(terms, seen, character);
 
   const index: DictionaryIndex = {
-    title: "EPUB Character Dictionary",
+    title: "EPUB Name Dictionary",
     revision: new Date().toISOString(),
     format: 3,
-    author: "EPUB Character Dictionary",
+    author: "EPUB Name Dictionary",
     description: "Character names extracted from EPUB books.",
-    attribution: "Generated locally by EPUB Character Dictionary.",
+    attribution: "Generated locally by EPUB Name Dictionary.",
   };
 
   const zip = new JSZip();
@@ -207,7 +207,7 @@ export async function downloadDictionary(books: ExportBook[]) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "epub-character-dictionary.zip";
+  link.download = "epub-name-dictionary.zip";
   document.body.append(link);
   link.click();
   link.remove();

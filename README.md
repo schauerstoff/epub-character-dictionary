@@ -1,4 +1,4 @@
-# EPUB Character Dictionary Generator
+# EPUB Name Dictionary Generator
 
 A browser-based tool for extracting Ruby/Furigana entries from Japanese EPUB files and inspecting their occurrences in context.
 

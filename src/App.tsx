@@ -271,7 +271,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <h1>EPUB Character Dictionary</h1>
+        <h1>EPUB Name Dictionary</h1>
       </header>
 
       <section className="upload-section" aria-labelledby="upload-title">
@@ -329,7 +329,7 @@ export default function App() {
         <section className="ai-settings-panel" aria-labelledby="ai-settings-title">
           <div>
             <h3 id="ai-settings-title">AI Settings</h3>
-            <p>Ollama is required for character extraction. The EPUB and its text stay in your browser; only the review request goes to your local Ollama instance.</p>
+            <p>Ollama is required for name extraction. The EPUB and its text stay in your browser; only the review request goes to your local Ollama instance.</p>
           </div>
           <div className="local-ai-settings">
             <label>
