@@ -5,8 +5,10 @@ const pageSize = 30;
 
 export default function FuriganaResults({
   analysis,
+  prepared = false,
 }: {
   analysis: EpubAnalysis;
+  prepared?: boolean;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const { matches } = analysis;
@@ -19,7 +21,11 @@ export default function FuriganaResults({
         <div><dt>Confirmed names</dt><dd>{analysis.confirmedNameCount.toLocaleString()}</dd></div>
       </dl>
       <p>These entries come directly from Ruby/Furigana markup in the EPUB. Each entry shows up to five passages with 100 characters of context on either side.</p>
-      {analysis.discardedCount > 0 && <p className="ai-discarded">Local AI discarded {analysis.discardedCount} entries as non-character names.</p>}
+      {analysis.discardedCount > 0 && (
+        <p className="ai-discarded">
+          {prepared ? "The prepared review" : "Local AI"} discarded {analysis.discardedCount} entries as non-character names.
+        </p>
+      )}
 
       {matches.length === 0 ? (
         <p>{analysis.foundFuriganaCount > 0 ? "The local AI review did not confirm any character names." : "No Ruby/Furigana entries were found in this book."}</p>

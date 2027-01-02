@@ -214,6 +214,27 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
+.hosted-demo-header {
+  flex-wrap: wrap;
+}
+
+.hosted-demo-body {
+  padding-top: 20px;
+}
+
+.hosted-demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--pink);
+  font-size: 0.875rem;
+}
+
+.hosted-demo-links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .workspace-actions {
   display: flex;
   flex-wrap: wrap;

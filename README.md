@@ -2,6 +2,8 @@
 
 A browser-based tool for extracting Ruby/Furigana entries from Japanese EPUB files and inspecting their occurrences in context.
 
+For everyday use, [run the app locally with Ollama](#run-locally-recommended). The [GitHub Pages demo](https://schauerstoff.github.io/epub-name-dictionary/) is a quick way to explore the interface.
+
 ## Features
 
 - [x] Multiple EPUB file imports
@@ -29,42 +31,32 @@ After the local AI review has confirmed character names, click **Export as Dicti
    ollama pull qwen3.5:9b
    ```
 
-3. Open EPUB Name Dictionary. **AI Settings** already defaults to `http://localhost:11434` and `qwen3.5:9b`. Click **Set parameters** if you change either value. For the hosted version, complete the next section before clicking **Process All**.
+### Run locally (recommended)
 
-### Use Ollama from GitHub Pages
-
-The [hosted app](https://schauerstoff.github.io/epub-name-dictionary/) connects to Ollama on the computer running the browser. Set `OLLAMA_ORIGINS` to `https://schauerstoff.github.io` so Ollama accepts requests from that origin. The origin is the scheme and hostname of the site. [Ollama origin configuration](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama)
-
-On macOS, run this command and then quit and reopen the Ollama app. [Ollama server configuration](https://docs.ollama.com/faq#how-do-i-configure-ollama-server)
+With Ollama running, open a terminal in the repository and start the app.
 
 ```sh
-launchctl setenv OLLAMA_ORIGINS "https://schauerstoff.github.io"
+npm ci
+npm run dev
 ```
 
-If you start the server directly from a macOS or Linux terminal, launch it with the origin set.
+Open the local URL printed by Vite, usually `http://localhost:5173`. Running locally is the recommended setup across browsers. It keeps EPUB excerpts and model processing on your device and avoids granting a public website access to Ollama. **AI Settings** defaults to `http://localhost:11434` and `qwen3.5:9b`. Click **Set parameters** if you change either value, then add an EPUB and click **Process All**.
 
-```sh
-OLLAMA_ORIGINS="https://schauerstoff.github.io" ollama serve
-```
+### GitHub Pages demo
 
-For a Linux service or the Windows desktop app, set `OLLAMA_ORIGINS` using the platform-specific instructions and restart Ollama. [Ollama server configuration](https://docs.ollama.com/faq#how-do-i-configure-ollama-server)
+Click **Try the demo EPUB** on [GitHub Pages](https://schauerstoff.github.io/epub-name-dictionary/) to explore *The Clock at the Rainy Station*, a short fictional story written for this project. The browser reads the bundled EPUB, applies prepared review results to the Furigana matches, and builds a real Yomitan dictionary with **Export as Dictionary**. The hosted demo uses the bundled book and runs entirely in the browser with no API calls.
 
-Leave the Ollama URL in **AI Settings** at `http://localhost:11434`. If Chrome prompts for local network access when you click **Process All**, allow it for the hosted app. [Chrome local network access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+Use the [local setup](#run-locally-recommended) to process your own EPUBs with Ollama. If you previously added the Pages origin with `launchctl setenv OLLAMA_ORIGINS`, you can clear that setting with `launchctl unsetenv OLLAMA_ORIGINS` and restart Ollama.
 
 ### AI processing
 
-**Process All** runs Furigana extraction followed by two Ollama stages. The app first sends entries in large batches to `/api/chat` for an `isName` decision. It then sends the surviving entries in smaller batches with up to five passages and asks for the Character fields, entity type, gender, non-spoiler role, and evidence. The result list keeps entries classified as character names. [Ollama chat API](https://docs.ollama.com/api/chat)
+**Process All** runs Furigana extraction followed by two review stages. The app first sends entries in large batches for an `isName` decision. It then sends the surviving entries in smaller batches with up to five passages and asks for the Character fields, entity type, gender, non-spoiler role, and evidence. The result list keeps entries classified as character names.
 
 The editable system prompt is [src/prompts/character-analysis.ts](src/prompts/character-analysis.ts). Adjust it when you want different fields or stricter evidence rules.
 
 ## Development
 
-```sh
-npm install
-npm run dev
-```
-
-Create a production build with:
+Follow the [local setup](#run-locally-recommended) to start the development server. Create a production build with:
 
 ```sh
 npm run build
@@ -72,11 +64,13 @@ npm run build
 
 The output is written to `dist/` and can be deployed as a static site.
 
+Preview the hosted demo locally with `VITE_HOSTED_DEMO=true npm run dev`. Regenerate the bundled story after editing [the EPUB script](scripts/create_test_epub.mjs) with `node scripts/create_test_epub.mjs`.
+
 ## Tests
 
 - `npm run test:unit` checks Furigana extraction against three generated EPUBs, Ollama batch parsing, and the dictionary ZIP contents.
 - `npm run test:integration` checks the React UI, Ollama settings, name review, and error handling.
-- `npm run test:e2e` uploads an EPUB in headless Chromium and checks the downloaded dictionary. Install Chromium once with `npx playwright install --only-shell chromium`. Playwright starts Vite automatically.
+- `npm run test:e2e` checks the local upload flow and the hosted demo in headless Chromium, including both dictionary downloads. Install Chromium once with `npx playwright install --only-shell chromium`. Playwright starts Vite automatically.
 
 `npm test` runs the unit and integration suites together. The UI and browser tests simulate Ollama responses, so they can run without an Ollama installation or a model download. [GitHub Actions](.github/workflows/ci.yml) runs all three suites, linting, and the production build on pushes and pull requests.
 

@@ -18,6 +18,7 @@ import { analyzeEpub } from "./epub";
 import type { EpubAnalysis } from "./epub";
 import { countExportableCharacters, downloadDictionary } from "./dictionary-export";
 import { reviewAnalysisWithOllama } from "./ollama";
+import { fetchTestEpub } from "./test-epub";
 import "./App.css";
 
 type Book = {
@@ -190,11 +191,7 @@ export default function App() {
   async function loadTestEpub() {
     if (workInProgress.current) return;
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}furigana-test-book.epub`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const file = new File([blob], "Furigana Test Book.epub", { type: "application/epub+zip" });
-      await importBooks([file]);
+      await importBooks([await fetchTestEpub()]);
     } catch {
       setImportError("The test EPUB could not be loaded.");
     }
