@@ -41,6 +41,14 @@ npm run build
 
 The output is written to `dist/` and can be deployed as a static site.
 
+## Tests
+
+- `npm run test:unit` checks Furigana extraction against three generated EPUBs, Ollama batch parsing, and the dictionary ZIP contents.
+- `npm run test:integration` checks the React UI, Ollama settings, name review, and error handling.
+- `npm run test:e2e` uploads an EPUB in headless Chromium and checks the downloaded dictionary. Install Chromium once with `npx playwright install --only-shell chromium`. Playwright starts Vite automatically.
+
+`npm test` runs the unit and integration suites together. The UI and browser tests simulate Ollama responses, so they can run without an Ollama installation or a model download. [GitHub Actions](.github/workflows/ci.yml) runs all three suites, linting, and the production build on pushes and pull requests.
+
 ## License
 
 The source code of this project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
