@@ -12,7 +12,7 @@ test("the hosted demo reads the bundled story and exports the prepared names wit
   await expect(page.getByRole("heading", { name: "AI Settings" })).toHaveCount(0);
   await expect(page.getByText(/uses a prepared AI review/u)).toBeVisible();
   const epub = page.waitForResponse(`${base}furigana-test-book.epub`);
-  await page.getByRole("button", { name: "Try the demo EPUB" }).click();
+  await page.getByRole("button", { name: "Try Demo EPUB" }).click();
   expect((await epub).ok()).toBe(true);
 
   const results = page.getByRole("region", { name: "EPUB analysis" });

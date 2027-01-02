@@ -50,7 +50,7 @@ export default function HostedDemo() {
           </div>
           <div className="workspace-actions">
             <button type="button" className="process-button" disabled={Boolean(busy) || Boolean(analysis)} onClick={() => void runDemo()}>
-              {busy === "reading" ? "Reading EPUB…" : analysis ? "Demo ready" : "Try the demo EPUB"}
+              {busy === "reading" ? "Reading EPUB…" : analysis ? "Demo ready" : "Try Demo EPUB"}
               {busy === "reading" ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}
             </button>
             {analysis && (

@@ -49,3 +49,8 @@ export const readingOrderEpub = () => buildEpub([
   { nonLinear: true, body: "<p><ruby>付録<rt>ふろく</rt></ruby></p>" },
   { body: "<nav><ruby>案内<rt>あんない</rt></ruby></nav><p><ruby>健<rt>KEN</rt></ruby>と<ruby>レイ<rt>レイ</rt></ruby>が<ruby>京子<rt>きょうこ</rt></ruby>を待った。</p>" },
 ]);
+
+export const honorificsEpub = () => buildEpub([
+  { body: "<p>「リナさん、こちらへ」と声がした。リナは笑った。カタリナも笑った。「担当の田中先生です」。</p><p>「<ruby>相沢<rt>あいざわ</rt></ruby>さん」。「たくさん歩いた」。</p>" },
+  { body: "<p>リナサンも歩いた。アレクサンダーは立ち止まった。リナは手を振った。</p>" },
+]);
